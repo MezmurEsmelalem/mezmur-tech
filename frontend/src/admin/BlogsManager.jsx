@@ -1,5 +1,9 @@
 import { useEffect, useState } from "react";
 import api from "../api/axios";
+import AdminConfirmDialog from "../components/AdminConfirmDialog";
+import { AdminLoading } from "../components/AdminLoading";
+import AdminPageHeading from "../components/AdminPageHeading";
+import { Badge, Button, Card, Input, Label, Textarea } from "../components/ui";
 
 const API_URL = import.meta.env.VITE_API_URL;
 
@@ -7,6 +11,8 @@ function BlogsManager() {
   const [blogs, setBlogs] = useState([]);
   const [loading, setLoading] = useState(true);
   const [editingId, setEditingId] = useState(null);
+  const [pendingDeleteId, setPendingDeleteId] = useState(null);
+  const [deleting, setDeleting] = useState(false);
 
   const [form, setForm] = useState({
     title: "",
@@ -134,13 +140,15 @@ function BlogsManager() {
 
   // ================= DELETE =================
   const handleDelete = async (id) => {
-    if (!confirm("Delete this blog?")) return;
-
+    setDeleting(true);
     try {
       await api.delete(`/api/blogs/${id}`);
+      setPendingDeleteId(null);
       fetchBlogs();
     } catch (err) {
       console.log(err);
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -158,103 +166,113 @@ function BlogsManager() {
   };
 
   if (loading) {
-    return (
-    <div className="flex justify-center items-center py-20">
-      <div className="w-10 h-10 border-4 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
-    </div>
-  );
+    return <AdminLoading label="Loading blog posts" />;
   }
 
   return (
     <div className="max-w-6xl mx-auto p-6">
 
-      <h1 className="text-3xl font-bold mb-6">
-        Blogs Manager
-      </h1>
+      <AdminPageHeading title="Blogs" description="Write posts and manage publication status." />
 
       {/* FORM */}
-      <form
+      <Card
+        as="form"
         onSubmit={handleSubmit}
-        className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-gray-100 p-4 rounded-lg mb-8"
+        className="mb-8 grid grid-cols-1 gap-4 md:grid-cols-2"
       >
 
-        <input
+        <div>
+          <Label htmlFor="blog-title">Title</Label>
+          <Input
+          id="blog-title"
           name="title"
           value={form.title}
           onChange={handleChange}
           placeholder="Title"
-          className="p-2 border rounded"
-        />
+          />
+        </div>
 
-        <input
+        <div>
+          <Label htmlFor="blog-excerpt">Excerpt</Label>
+          <Input
+          id="blog-excerpt"
           name="excerpt"
           value={form.excerpt}
           onChange={handleChange}
           placeholder="Excerpt"
-          className="p-2 border rounded"
-        />
+          />
+        </div>
 
         {/* IMAGE UPLOAD */}
-        <input
-        type="file"
-        accept="image/*"
-        onChange={handleImageChange}
-        className="p-2 border rounded"
-        />
+        <div>
+          <Label htmlFor="blog-image">Blog image</Label>
+          <Input
+            id="blog-image"
+            type="file"
+            accept="image/*"
+            onChange={handleImageChange}
+          />
+        </div>
 
-        <select
+        <div>
+          <Label htmlFor="blog-status">Status</Label>
+          <select
+          id="blog-status"
           name="status"
           value={form.status}
           onChange={handleChange}
-          className="p-2 border rounded"
         >
           <option value="Draft">Draft</option>
           <option value="Published">Published</option>
           <option value="Archived">Archived</option>
-        </select>
+          </select>
+        </div>
 
-        <textarea
+        <div className="md:col-span-2">
+          <Label htmlFor="blog-content">Content</Label>
+          <Textarea
+          id="blog-content"
           name="content"
           value={form.content}
           onChange={handleChange}
           placeholder="Content"
-          className="p-2 border rounded md:col-span-2"
-        />
+          />
+        </div>
 
         <div className="md:col-span-2 flex gap-3">
-          <button
+          <Button
             type="submit"
-            className={`px-4 py-2 rounded text-white ${
-              editingId ? "bg-green-600" : "bg-blue-600"
-            }`}
+            variant={editingId ? "secondary" : "primary"}
           >
             {editingId ? "Update Blog" : "Add Blog"}
-          </button>
+          </Button>
 
           {editingId && (
-            <button
+            <Button
               type="button"
               onClick={resetForm}
-              className="bg-gray-500 text-white px-4 py-2 rounded"
+              variant="ghost"
             >
               Cancel
-            </button>
+            </Button>
           )}
         </div>
-      </form>
+      </Card>
 
       {/* BLOG LIST */}
       <div className="grid md:grid-cols-2 gap-4">
 
         {blogs.map((blog) => (
-          <div
+          <Card
             key={blog.id}
-            className="border rounded-lg shadow p-4 bg-white"
+            interactive
+            className="admin-spotlight"
           >
 
           {blog.image && (
 
         <img
+        alt={blog.title || "Blog image"}
 
         src={`${API_URL}/storage/${blog.image}`}
 
@@ -268,36 +286,46 @@ function BlogsManager() {
               {blog.title}
             </h2>
 
-            <p className="text-sm text-gray-500">
-              Status: {blog.status}
+            <p className="text-caption text-text-secondary">
+              Status: <Badge>{blog.status}</Badge>
             </p>
 
-            <p className="mt-2 text-gray-700">
+            <p className="mt-2 text-small text-text-secondary">
               {blog.excerpt}
             </p>
 
             <div className="flex gap-3 mt-4">
 
-              <button
+              <Button
                 onClick={() => handleEdit(blog)}
-                className="bg-yellow-500 text-white px-3 py-1 rounded"
+                variant="secondary"
+                size="sm"
               >
                 Edit
-              </button>
+              </Button>
 
-              <button
-                onClick={() => handleDelete(blog.id)}
-                className="bg-red-600 text-white px-3 py-1 rounded"
+              <Button
+                onClick={() => setPendingDeleteId(blog.id)}
+                variant="ghost"
+                size="sm"
               >
                 Delete
-              </button>
+              </Button>
 
             </div>
-
-          </div>
+            </Card>
         ))}
 
       </div>
+
+      <AdminConfirmDialog
+        open={pendingDeleteId !== null}
+        title="Delete blog post?"
+        description="This blog post will be permanently removed."
+        onCancel={() => setPendingDeleteId(null)}
+        onConfirm={() => handleDelete(pendingDeleteId)}
+        loading={deleting}
+      />
     </div>
   );
 }

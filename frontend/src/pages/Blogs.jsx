@@ -1,100 +1,95 @@
-import { useEffect, useState } from "react";
-import api from "../api/axios";
+import { ArrowUpRight } from "lucide-react";
+import Reveal from "../components/Reveal";
+import { Button, Card, Section, SectionHeading, Skeleton } from "../components/ui";
+import useApiResource from "../hooks/useApiResource";
 
 const API_URL = import.meta.env.VITE_API_URL;
 
+function formatDate(value) {
+  if (!value) return null;
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? null
+    : new Intl.DateTimeFormat(undefined, { year: "numeric", month: "long", day: "numeric" }).format(date);
+}
+
 function Blogs() {
-  const [blogs, setBlogs] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-
-  useEffect(() => {
-    const fetchBlogs = async () => {
-      try {
-        const response = await api.get("/api/blogs");
-        setBlogs(response.data);
-      } catch (err) {
-        console.error(err);
-        setError("Failed to load blogs");
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchBlogs();
-  }, []);
-
-  if (loading) {
-    return (
-    <div className="flex justify-center items-center py-20">
-      <div className="w-10 h-10 border-4 border-red-600 border-t-transparent rounded-full animate-spin"></div>
-    </div>
-  );
-  }
-
-  if (error) {
-    return (
-      <div className="text-center py-10 text-red-500">
-        {error}
-      </div>
-    );
-  }
+  const { data: blogs, loading, error, retry } = useApiResource("/api/blogs");
 
   return (
-    <div className="max-w-6xl mx-auto px-6 py-10">
-      <h1 className="text-gray-200 text-3xl font-bold mb-6 text-center">
-        Blogs
-      </h1>
+    <Section className="pt-[clamp(6rem,10vw,9rem)]">
+      <Reveal>
+        <SectionHeading
+          as="h1"
+          eyebrow="Writing"
+          title="Notes and ideas"
+          description="Published writing from the topics and projects I care about."
+        />
+      </Reveal>
 
-      {blogs.length === 0 ? (
-        <p className=" text-2xl mb-6 text-center font-semibold text-orange-200">Coming Soon...</p>
-      ) : (
-        <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-1">
-          {blogs.map((blog) => (
-            <div
-              key={blog.id}
-              className="bg-white shadow-md rounded-lg overflow-hidden"
-            >
-              {/* Image */}
-        <div>
-        
-          {blog.image ? (
-            <img
-              src={`${API_URL}/storage/${blog.image}`}
-              alt={blog.title}
-              className="w-full rounded-xl shadow-lg"
-            />
-          ) : (
-            <div className="bg-gray-200 h-80 rounded-xl flex items-center justify-center">
-              No Image
-            </div>
-          )}
-        </div>
-
-              <div className="p-4">
-                <h2 className="text-xl font-semibold mb-2">
-                  {blog.title}
-                </h2>
-
-                <p className="text-gray-600 text-sm mb-2">
-                  Status: {blog.status}
-                </p>
-
-                {blog.excerpt && (
-                  <p className="text-gray-700 mb-3">
-                    {blog.excerpt}
-                  </p>
-                )}
-
-                <p className="text-gray-500 text-sm">
-                  Slug: {blog.slug}
-                </p>
+      {loading ? (
+        <div className="mt-10 space-y-4">
+          {[0, 1, 2].map((item) => (
+            <Card key={item} className="grid gap-5 sm:grid-cols-[12rem_1fr]">
+              <Skeleton className="aspect-[16/10] w-full rounded-card" />
+              <div>
+                <Skeleton className="h-4 w-32" />
+                <Skeleton className="mt-4 h-6 w-2/3" />
+                <Skeleton className="mt-3 h-4 w-full" />
+                <Skeleton className="mt-2 h-4 w-5/6" />
               </div>
-            </div>
+            </Card>
           ))}
         </div>
+      ) : error ? (
+        <Card className="mt-10" role="alert">
+          <p className="text-body text-text-secondary">Writing could not be loaded.</p>
+          <Button className="mt-4" onClick={retry}>Retry</Button>
+        </Card>
+      ) : blogs.length === 0 ? (
+        <Card className="mt-10 text-small text-text-secondary">
+          No published posts yet. Please check back later.
+        </Card>
+      ) : (
+        <div className="mt-10 divide-y divide-border-subtle border-y border-border-subtle">
+          {blogs.map((blog, index) => {
+            const date = formatDate(blog.created_at);
+            const imageUrl = blog.image
+              ? `${API_URL}/storage/${blog.image}`
+              : null;
+
+            return (
+              <Reveal key={blog.id} delay={index * 45}>
+                <article className="group grid gap-5 py-6 sm:grid-cols-[12rem_1fr] sm:items-center">
+                  {imageUrl ? (
+                    <div className="aspect-[16/10] overflow-hidden rounded-card border border-border-subtle bg-background-raised">
+                      <img
+                        src={imageUrl}
+                        alt={blog.title}
+                        loading="lazy"
+                        className="h-full w-full object-cover"
+                      />
+                    </div>
+                  ) : null}
+                  <div className="min-w-0">
+                    {date && <p className="text-caption text-text-secondary">{date}</p>}
+                    <h2 className="mt-2 text-h3">{blog.title}</h2>
+                    {blog.excerpt && (
+                      <p className="mt-3 max-w-3xl text-small text-text-secondary">
+                        {blog.excerpt}
+                      </p>
+                    )}
+                    <span className="mt-4 inline-flex text-text-secondary transition-opacity group-hover:text-accent-hover">
+                      <ArrowUpRight aria-hidden="true" size={16} />
+                    </span>
+                  </div>
+                </article>
+              </Reveal>
+            );
+          })}
+        </div>
       )}
-    </div>
+    </Section>
   );
 }
 

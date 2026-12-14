@@ -1,11 +1,17 @@
 import { useEffect, useState } from "react";
 import api from "../api/axios";
+import AdminConfirmDialog from "../components/AdminConfirmDialog";
+import { AdminLoading } from "../components/AdminLoading";
+import AdminPageHeading from "../components/AdminPageHeading";
+import { Button, Card, Input, Label, Textarea } from "../components/ui";
 
 function SkillsManager() {
   const [skills, setSkills] = useState([]);
   const [loading, setLoading] = useState(true);
 
   const [editingId, setEditingId] = useState(null);
+  const [pendingDeleteId, setPendingDeleteId] = useState(null);
+  const [deleting, setDeleting] = useState(false);
 
   const [form, setForm] = useState({
     name: "",
@@ -85,13 +91,15 @@ function SkillsManager() {
 
   // ================= DELETE =================
   const handleDelete = async (id) => {
-    if (!confirm("Delete this skill?")) return;
-
+    setDeleting(true);
     try {
       await api.delete(`/api/skills/${id}`);
+      setPendingDeleteId(null);
       fetchSkills();
     } catch (err) {
       console.log("DELETE ERROR:", err);
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -106,115 +114,127 @@ function SkillsManager() {
   };
 
   if (loading) {
-    return (
-    <div className="flex justify-center items-center py-20">
-      <div className="w-10 h-10 border-4 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
-    </div>
-  );
+    return <AdminLoading label="Loading skills" />;
   }
 
   return (
     <div className="max-w-6xl mx-auto p-6">
 
-      {/* TITLE */}
-      <h1 className="text-3xl font-bold mb-6">
-        Skills Manager
-      </h1>
+      <AdminPageHeading title="Skills" description="Maintain the skills and categories shown in your portfolio." />
 
       {/* FORM */}
-      <form
+      <Card
+        as="form"
         onSubmit={handleSubmit}
-        className="bg-gray-100 p-4 rounded-lg grid grid-cols-1 md:grid-cols-2 gap-4 mb-8"
+        className="mb-8 grid grid-cols-1 gap-4 md:grid-cols-2"
       >
-        <input
+
+        <div>
+          <Label htmlFor="skill-name">Skill name</Label>
+          <Input
+          id="skill-name"
           name="name"
           value={form.name}
           onChange={handleChange}
           placeholder="Skill Name"
-          className="p-2 border rounded"
-        />
+          />
+        </div>
 
-        <input
+        <div>
+          <Label htmlFor="skill-category">Category</Label>
+          <Input
+          id="skill-category"
           name="type"
           value={form.type}
           onChange={handleChange}
           placeholder="Type (Frontend, Backend...)"
-          className="p-2 border rounded"
-        />
+          />
+        </div>
 
-        <textarea
+        <div className="md:col-span-2">
+          <Label htmlFor="skill-description">Description</Label>
+          <Textarea
+          id="skill-description"
           name="description"
           value={form.description}
           onChange={handleChange}
           placeholder="Description"
-          className="p-2 border rounded md:col-span-2"
-        />
+          />
+        </div>
 
         <div className="md:col-span-2 flex gap-3">
-          <button
+          <Button
             type="submit"
-            className={`px-4 py-2 rounded text-white ${
-              editingId ? "bg-green-600" : "bg-blue-600"
-            }`}
+            variant={editingId ? "secondary" : "primary"}
           >
             {editingId ? "Update Skill" : "Add Skill"}
-          </button>
+          </Button>
 
           {editingId && (
-            <button
+            <Button
               type="button"
               onClick={resetForm}
-              className="bg-gray-500 text-white px-4 py-2 rounded"
+              variant="ghost"
             >
               Cancel
-            </button>
+            </Button>
           )}
         </div>
-      </form>
+      </Card>
 
       {/* LIST */}
       <div className="grid md:grid-cols-2 gap-4">
 
         {skills.map((skill) => (
-          <div
+          <Card
             key={skill.id}
-            className="bg-white border rounded-lg shadow p-4"
+            interactive
+            className="admin-spotlight"
           >
             <h2 className="text-xl font-bold">
               {skill.name}
             </h2>
 
-            <p className="text-sm text-gray-500">
+            <p className="text-caption text-text-secondary">
               {skill.type}
             </p>
 
-            <p className="mt-2 text-gray-700">
+            <p className="mt-2 text-small text-text-secondary">
               {skill.description}
             </p>
 
             <div className="flex gap-3 mt-4">
 
-              <button
+              <Button
                 onClick={() => handleEdit(skill)}
-                className="bg-yellow-500 text-white px-3 py-1 rounded"
+                variant="secondary"
+                size="sm"
               >
                 Edit
-              </button>
+              </Button>
 
-              <button
-                onClick={() => handleDelete(skill.id)}
-                className="bg-red-600 text-white px-3 py-1 rounded"
+              <Button
+                onClick={() => setPendingDeleteId(skill.id)}
+                variant="ghost"
+                size="sm"
               >
                 Delete
-              </button>
+              </Button>
 
             </div>
-
-          </div>
+            </Card>
         ))}
 
       </div>
 
+      <AdminConfirmDialog
+        open={pendingDeleteId !== null}
+        title="Delete skill?"
+        description="This skill will be permanently removed."
+        onCancel={() => setPendingDeleteId(null)}
+        onConfirm={() => handleDelete(pendingDeleteId)}
+        loading={deleting}
+      />
     </div>
   );
 }

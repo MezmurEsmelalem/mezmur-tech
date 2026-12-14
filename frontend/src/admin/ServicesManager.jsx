@@ -1,11 +1,17 @@
 import { useEffect, useState, useRef } from "react";
 import api from "../api/axios";
 import * as FaIcons from "react-icons/fa";
+import AdminConfirmDialog from "../components/AdminConfirmDialog";
+import { AdminLoading } from "../components/AdminLoading";
+import AdminPageHeading from "../components/AdminPageHeading";
+import { Button, Card, Input, Label, Textarea } from "../components/ui";
 
 function ServicesManager() {
   const [services, setServices] = useState([]);
   const [loading, setLoading] = useState(true);
   const [editingId, setEditingId] = useState(null);
+  const [pendingDeleteId, setPendingDeleteId] = useState(null);
+  const [deleting, setDeleting] = useState(false);
 
   const [form, setForm] = useState({
     title: "",
@@ -103,13 +109,15 @@ function ServicesManager() {
 
   // ================= DELETE =================
   const handleDelete = async (id) => {
-    if (!confirm("Delete this service?")) return;
-
+    setDeleting(true);
     try {
       await api.delete(`/api/services/${id}`);
+      setPendingDeleteId(null);
       fetchServices();
     } catch (err) {
       console.log(err);
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -152,11 +160,7 @@ function ServicesManager() {
   }, [iconModalOpen]);
 
   if (loading) {
-    return (
-    <div className="flex justify-center items-center py-20">
-      <div className="w-10 h-10 border-4 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
-    </div>
-  );
+    return <AdminLoading label="Loading services" />;
   }
 
   const SelectedIcon = form.icon ? FaIcons[form.icon] : null;
@@ -164,67 +168,80 @@ function ServicesManager() {
   return (
     <div className="max-w-6xl mx-auto p-6">
 
-      <h1 className="text-3xl font-bold mb-6">Services Manager</h1>
+      <AdminPageHeading title="Services" description="Configure the services presented to visitors." />
 
       {/* FORM */}
-      <form
+      <Card
+        as="form"
         onSubmit={handleSubmit}
-        className="bg-gray-100 p-6 rounded-lg grid grid-cols-1 md:grid-cols-2 gap-4 mb-8"
+        className="mb-8 grid grid-cols-1 gap-4 md:grid-cols-2"
       >
-        <input
+        <div>
+          <Label htmlFor="service-title">Service title</Label>
+          <Input
+          id="service-title"
           type="text"
           name="title"
           value={form.title}
           onChange={handleChange}
           placeholder="Service Title"
-          className="border p-2 rounded"
-        />
+          />
+        </div>
 
         {/* ICON PICKER BUTTON */}
-        <button
+        <Button
           type="button"
           onClick={() => setIconModalOpen(true)}
-          className="border p-2 rounded flex items-center gap-2"
+          variant="secondary"
+          className="justify-start"
+          aria-label="Choose service icon"
         >
           {SelectedIcon ? <SelectedIcon /> : null}
           {form.icon || "Choose Icon"}
-        </button>
+        </Button>
 
-        <input
+        <div className="md:col-span-2">
+          <Label htmlFor="service-price">Price</Label>
+          <Input
+          id="service-price"
           type="text"
           name="price"
           value={form.price}
           onChange={handleChange}
           placeholder="Price (Negotiable, Contact Me, etc.)"
-          className="border p-2 rounded md:col-span-2"
-        />
+          />
+        </div>
 
-        <textarea
+        <div className="md:col-span-2">
+          <Label htmlFor="service-description">Description</Label>
+          <Textarea
+          id="service-description"
           name="description"
           value={form.description}
           onChange={handleChange}
           placeholder="Service Description"
           rows="4"
-          className="border p-2 rounded md:col-span-2"
-        />
+          />
+        </div>
 
-        <label className="flex items-center gap-2">
+        <Label htmlFor="service-active" className="flex items-center gap-2">
           <input
+            id="service-active"
             type="checkbox"
             name="is_active"
             checked={form.is_active}
             onChange={handleChange}
           />
           Active Service
-        </label>
+        </Label>
 
-        <button
+        <Button
           type="submit"
-          className="bg-blue-600 text-white px-4 py-2 rounded md:col-span-2"
+          className="md:col-span-2"
         >
           {editingId ? "Update" : "Create"} Service
-        </button>
-      </form>
+        </Button>
+      </Card>
 
       {/* SERVICES LIST */}
       <div className="grid md:grid-cols-2 gap-4">
@@ -232,75 +249,92 @@ function ServicesManager() {
           const Icon = FaIcons[service.icon];
 
           return (
-            <div key={service.id} className="bg-white p-5 border rounded">
+            <Card key={service.id} interactive className="admin-spotlight">
 
               {Icon && <Icon className="text-3xl mb-2" />}
 
               <h2 className="text-xl font-bold">{service.title}</h2>
-              <p>{service.description}</p>
-              <p className="text-blue-600 font-semibold">{service.price}</p>
+              <p className="text-small text-text-secondary">{service.description}</p>
+              <p className="font-semibold text-text-primary">{service.price}</p>
 
               <div className="flex gap-2 mt-3">
-                <button
+                <Button
                   onClick={() => handleEdit(service)}
-                  className="bg-yellow-500 px-3 py-1 rounded"
+                  variant="secondary"
+                  size="sm"
                 >
                   Edit
-                </button>
+                </Button>
 
-                <button
-                  onClick={() => handleDelete(service.id)}
-                  className="bg-red-600 text-white px-3 py-1 rounded"
+                <Button
+                  onClick={() => setPendingDeleteId(service.id)}
+                  variant="ghost"
+                  size="sm"
                 >
                   Delete
-                </button>
+                </Button>
+
               </div>
-            </div>
+              </Card>
           );
         })}
       </div>
 
       {/* ICON PICKER MODAL */}
       {iconModalOpen && (
-        <div className="fixed inset-0 bg-black bg-opacity-40 flex justify-center items-center">
+        <div className="fixed inset-0 z-[80] flex items-center justify-center bg-background-base/90 p-4 backdrop-blur-sm">
           <div
             ref={modalRef}
-            className="bg-white p-4 rounded w-[600px] max-h-[80vh] overflow-y-auto"
+            className="max-h-[80vh] w-full max-w-2xl overflow-y-auto rounded-card border border-border-subtle bg-surface-card p-5 shadow-top"
           >
             <h2 className="text-lg font-bold mb-2">Select Icon</h2>
 
-            <input
+            <Label htmlFor="service-icon-search">Search icons</Label>
+            <Input
+              id="service-icon-search"
               value={iconSearch}
               onChange={(e) => setIconSearch(e.target.value)}
               placeholder="Search icon..."
-              className="border p-2 w-full mb-3"
+              className="mb-3"
             />
 
             <div className="grid grid-cols-8 gap-2">
               {iconKeys.map((key) => {
                 const IconComp = FaIcons[key];
                 return (
-                  <button
+                  <Button
+                    type="button"
+                    variant="ghost"
                     key={key}
                     onClick={() => selectIcon(key)}
-                    className="p-2 border hover:bg-gray-100"
+                    className="h-10 min-w-10 border border-border-subtle"
+                    aria-label={`Select ${key}`}
                   >
                     <IconComp />
-                  </button>
+                  </Button>
                 );
               })}
             </div>
 
-            <button
+            <Button
               onClick={() => setIconModalOpen(false)}
-              className="mt-3 bg-gray-500 text-white px-3 py-1 rounded"
+              className="mt-3"
+              variant="secondary"
             >
               Close
-            </button>
+            </Button>
           </div>
         </div>
       )}
 
+      <AdminConfirmDialog
+        open={pendingDeleteId !== null}
+        title="Delete service?"
+        description="This service will be permanently removed."
+        onCancel={() => setPendingDeleteId(null)}
+        onConfirm={() => handleDelete(pendingDeleteId)}
+        loading={deleting}
+      />
     </div>
   );
 }

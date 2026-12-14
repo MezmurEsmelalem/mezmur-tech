@@ -9,11 +9,10 @@ function ScrollToBottom() {
       const scrollPosition = window.innerHeight + window.scrollY;
       const pageHeight = document.documentElement.scrollHeight;
 
-      // Hide when already at the bottom
       setVisible(scrollPosition < pageHeight - 50);
     };
 
-    window.addEventListener("scroll", toggleVisibility);
+    window.addEventListener("scroll", toggleVisibility, { passive: true });
     toggleVisibility();
 
     return () => window.removeEventListener("scroll", toggleVisibility);
@@ -22,7 +21,9 @@ function ScrollToBottom() {
   const scrollToBottom = () => {
     window.scrollTo({
       top: document.documentElement.scrollHeight,
-      behavior: "smooth",
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+        ? "auto"
+        : "smooth",
     });
   };
 
@@ -30,10 +31,10 @@ function ScrollToBottom() {
     visible && (
       <button
         onClick={scrollToBottom}
-        title="Scroll to Bottom"
-        className="fixed bottom-6 right-6 z-50 bg-gray-200  text-black p-3 rounded-full shadow-lg hover:scale-105 transition-all duration-300"
+        aria-label="Scroll to bottom"
+        className="fixed bottom-6 right-6 z-40 rounded-pill border border-border-subtle bg-background-raised p-3 text-text-secondary transition-opacity duration-fast hover:border-border-strong hover:text-text-primary focus-visible:ring-2 focus-visible:ring-accent"
       >
-        <FaArrowDown />
+        <FaArrowDown aria-hidden="true" />
       </button>
     )
   );

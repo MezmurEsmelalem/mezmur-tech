@@ -1,12 +1,18 @@
 import { useEffect, useState } from "react";
 import api from "../api/axios";
 import ProjectCarousel from "../components/ProjectCarousel";
+import AdminConfirmDialog from "../components/AdminConfirmDialog";
+import { AdminLoading } from "../components/AdminLoading";
+import AdminPageHeading from "../components/AdminPageHeading";
+import { Button, Card, Input, Label, Textarea } from "../components/ui";
 
 function ProjectsManager() {
   const [projects, setProjects] = useState([]);
   const [loading, setLoading] = useState(true);
 
   const [editingId, setEditingId] = useState(null);
+  const [pendingDeleteId, setPendingDeleteId] = useState(null);
+  const [deleting, setDeleting] = useState(false);
 
   const [form, setForm] = useState({
     name: "",
@@ -139,13 +145,15 @@ useEffect(() => {
 
   // ================= DELETE =================
   const handleDelete = async (id) => {
-    if (!confirm("Are you sure you want to delete this project?")) return;
-
+    setDeleting(true);
     try {
       await api.delete(`/api/projects/${id}`);
+      setPendingDeleteId(null);
       fetchProjects();
     } catch (err) {
       console.log(err);
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -165,112 +173,128 @@ useEffect(() => {
   };
 
   if (loading) {
-    return (
-    <div className="flex justify-center items-center py-20">
-      <div className="w-10 h-10 border-4 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
-    </div>
-  );
+    return <AdminLoading label="Loading projects" />;
   }
 
   return (
     <div className="max-w-6xl mx-auto p-6">
 
-      {/* TITLE */}
-      <h1 className="text-3xl font-bold mb-6">
-        Projects Manager
-      </h1>
+      <AdminPageHeading title="Projects" description="Create, update, and organize portfolio projects." />
 
       {/* FORM */}
-      <form
+      <Card
+        as="form"
         onSubmit={handleSubmit}
-        className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-gray-100 p-4 rounded-lg mb-8"
+        className="mb-8 grid grid-cols-1 gap-4 md:grid-cols-2"
       >
-        <input
+
+        <div>
+          <Label htmlFor="project-name">Project name</Label>
+          <Input
+          id="project-name"
           name="name"
           value={form.name}
           onChange={handleChange}
           placeholder="Project Name"
-          className="p-2 border rounded"
-        />
+          />
+        </div>
 
-        <input
+        <div>
+          <Label htmlFor="project-type">Project type</Label>
+          <Input
+          id="project-type"
           name="type"
           value={form.type}
           onChange={handleChange}
           placeholder="Type"
-          className="p-2 border rounded"
-        />
+          />
+        </div>
 
-        <input
+        <div>
+          <Label htmlFor="project-status">Project status</Label>
+          <Input
+          id="project-status"
           name="status"
           value={form.status}
           onChange={handleChange}
           placeholder="Status"
-          className="p-2 border rounded"
-        />
+          />
+        </div>
 
         {/* IMAGE UPLOAD */}
-        <input
-        type="file"
-        multiple
-        accept="image/*"
-        onChange={handleImageChange}
-        className="p-2 border rounded"
-        />
+        <div>
+          <Label htmlFor="project-images">Project images</Label>
+          <Input
+            id="project-images"
+            type="file"
+            multiple
+            accept="image/*"
+            onChange={handleImageChange}
+          />
+        </div>
 
-        <input
+        <div>
+          <Label htmlFor="project-github">GitHub link</Label>
+          <Input
+          id="project-github"
           name="github_link"
           value={form.github_link}
           onChange={handleChange}
           placeholder="GitHub Link"
-          className="p-2 border rounded"
-        />
+          />
+        </div>
 
-        <input
+        <div>
+          <Label htmlFor="project-demo">Demo link</Label>
+          <Input
+          id="project-demo"
           name="demo_link"
           value={form.demo_link}
           onChange={handleChange}
           placeholder="Demo Link"
-          className="p-2 border rounded"
-        />
+          />
+        </div>
 
-        <textarea
+        <div className="md:col-span-2">
+          <Label htmlFor="project-description">Description</Label>
+          <Textarea
+          id="project-description"
           name="description"
           value={form.description}
           onChange={handleChange}
           placeholder="Description"
-          className="p-2 border h-40 rounded md:col-span-2"
-        />
+          className="h-40"
+          />
+        </div>
 
         <div className="md:col-span-2 flex gap-3">
-          <button
+          <Button
             type="submit"
-            className={`px-4 py-2 rounded text-white ${
-              editingId ? "bg-green-600" : "bg-blue-600"
-            }`}
+            variant={editingId ? "secondary" : "primary"}
           >
             {editingId ? "Update Project" : "Add Project"}
-          </button>
+          </Button>
 
           {editingId && (
-            <button
+            <Button
               type="button"
               onClick={resetForm}
-              className="bg-gray-500 text-white px-4 py-2 rounded"
+              variant="ghost"
             >
               Cancel
-            </button>
+            </Button>
           )}
         </div>
-      </form>
+      </Card>
 
       {/* PROJECT LIST */}
       <div className="grid md:grid-cols-2 lg:grid-cols-1 gap-4">
 
         {projects.map((project) => (
-          <div
+          <Card
             key={project.id}
-            className="border rounded-lg shadow p-4 bg-white"
+            interactive
+            className="admin-spotlight"
           >
 
             {/* Image */}
@@ -280,37 +304,46 @@ useEffect(() => {
               {project.name}
             </h2>
 
-            <p className="text-sm text-gray-500">
+            <p className="text-caption text-text-secondary">
               {project.type} | {project.status}
             </p>
 
-            <p className="mt-2 text-gray-700">
+            <p className="mt-2 text-small text-text-secondary">
               {project.description}
             </p>
 
             <div className="flex gap-3 mt-4">
 
-              <button
+              <Button
                 onClick={() => handleEdit(project)}
-                className="bg-yellow-500 text-white px-3 py-1 rounded"
+                variant="secondary"
+                size="sm"
               >
                 Edit
-              </button>
+              </Button>
 
-              <button
-                onClick={() => handleDelete(project.id)}
-                className="bg-red-600 text-white px-3 py-1 rounded"
+              <Button
+                onClick={() => setPendingDeleteId(project.id)}
+                variant="ghost"
+                size="sm"
               >
                 Delete
-              </button>
+              </Button>
 
             </div>
-
-          </div>
+            </Card>
         ))}
 
       </div>
 
+      <AdminConfirmDialog
+        open={pendingDeleteId !== null}
+        title="Delete project?"
+        description="This project will be permanently removed."
+        onCancel={() => setPendingDeleteId(null)}
+        onConfirm={() => handleDelete(pendingDeleteId)}
+        loading={deleting}
+      />
     </div>
   );
 }

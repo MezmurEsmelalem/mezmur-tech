@@ -1,131 +1,117 @@
-import { useEffect, useState } from "react";
-import api from "../api/axios";
+import { useState } from "react";
 import * as FaIcons from "react-icons/fa";
+import { ArrowRight, Code2 } from "lucide-react";
+import { Link } from "react-router-dom";
+import Reveal from "../components/Reveal";
+import StaggerReveal from "../components/StaggerReveal";
+import { Button, Card, Section, SectionHeading, Skeleton } from "../components/ui";
+import useApiResource from "../hooks/useApiResource";
 
 function Services() {
-  const [services, setServices] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-
-  useEffect(() => {
-    const loadServices = async () => {
-      try {
-        const res = await api.get("/api/services");
-
-        const activeServices = res.data.filter(
-          (service) => service.is_active
-        );
-
-        setServices(activeServices);
-      } catch (err) {
-        console.log(err);
-        setError("Failed to load services.");
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    loadServices();
-  }, []);
-
-  if (loading) {
-    return (
-    <div className="max-w-7xl mx-auto p-1">
-      <h1 className="text-gray-200 text-3xl font-bold mb-6 mt-6 text-center">
-        My Services
-      </h1>
-
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-        {[...Array(6)].map((_, index) => (
-          <div
-            key={index}
-            className="bg-gray-300 rounded-xl shadow-sm p-5 animate-pulse"
-          >
-            {/* Icon */}
-            <div className="w-14 h-14 bg-white/30 rounded-lg mb-4"></div>
-
-            {/* Title */}
-            <div className="h-6 bg-white/30 rounded w-3/4 mb-4"></div>
-
-            {/* Description */}
-            <div className="space-y-2 mb-4">
-              <div className="h-4 bg-white/30 rounded w-full"></div>
-              <div className="h-4 bg-white/30 rounded w-full"></div>
-              <div className="h-4 bg-white/30 rounded w-5/6"></div>
-            </div>
-
-            {/* Price */}
-            <div className="h-5 bg-white/30 rounded w-1/3"></div>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-  }
-
-    if (error) {
-    return (
-      <div className="text-center py-20 text-red-600">
-        {error}
-      </div>
-    );
-  }
+  const { data, loading, error, retry } = useApiResource("/api/services");
+  const [expandedService, setExpandedService] = useState(null);
+  const services = data?.filter((service) => service.is_active) ?? [];
 
   return (
-    <div className="max-w-7xl mx-auto p-1">
+    <>
+      <Section className="pt-[clamp(6rem,10vw,9rem)]">
+        <Reveal>
+          <SectionHeading
+            as="h1"
+            eyebrow="How I can help"
+            title="Services"
+            description="Focused support from early ideas through delivery."
+          />
+        </Reveal>
 
-      {/* Header */}
-      {/* <div className="text-center mb-12"> */}
-        <h1 className="text-gray-200 text-3xl font-bold mb-6 mt-6 text-center">
-          My Services
-        </h1>
-      {/* </div> */}
+        {loading ? (
+          <div className="mt-10 space-y-3">
+            {[0, 1, 2].map((item) => (
+              <Card key={item} className="flex items-center gap-4">
+                <Skeleton className="h-10 w-10 rounded-control" />
+                <div className="flex-1">
+                  <Skeleton className="h-5 w-1/3" />
+                  <Skeleton className="mt-3 h-4 w-2/3" />
+                </div>
+              </Card>
+            ))}
+          </div>
+        ) : error ? (
+          <Card className="mt-10" role="alert">
+            <p className="text-body text-text-secondary">Services could not be loaded.</p>
+            <Button className="mt-4" onClick={retry}>Retry</Button>
+          </Card>
+        ) : services.length === 0 ? (
+          <Card className="mt-10 text-small text-text-secondary">No services are currently listed.</Card>
+        ) : (
+          <StaggerReveal className="mt-10 grid gap-4 md:grid-cols-2" step={60}>
+            {services.map((service, index) => {
+              const Icon = FaIcons[service.icon] || Code2;
+              const isExpanded = expandedService === service.id;
+              const descriptionId = `service-description-${service.id}`;
 
-      {/* Services Grid */}
-      {services.length === 0 ? (
-        <div className="text-center text-gray-500">
-          No services available.
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-
-          {services.map((service) => {
-            const Icon = FaIcons[service.icon];
-
-            return (
-              <div
-                key={service.id}
-                className="group bg-amber-200 hover:bg-amber-300 hover:scale-105 transition-transform duration-300 border rounded-xl shadow-sm hover:shadow-lg p-5 mb-5"
-              >
-
-                {/* ICON FIXED */}
-                {Icon && (
-                  <div className="text-4xl mb-4">
-                    <Icon className=" group-hover:text-blue-400"/>
+              return (
+                <Card key={service.id} as="article" interactive className="h-full p-0">
+                  <button
+                    type="button"
+                    aria-expanded={isExpanded}
+                    aria-controls={descriptionId}
+                    onClick={() => setExpandedService(isExpanded ? null : service.id)}
+                    className="flex w-full items-center gap-4 rounded-card p-5 text-left focus-visible:ring-2 focus-visible:ring-accent sm:p-6"
+                  >
+                    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-control border border-border-subtle text-text-secondary">
+                      <Icon aria-hidden="true" size={18} />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-caption text-text-secondary">
+                        {String(index + 1).padStart(2, "0")}
+                      </span>
+                      <span className="mt-1 block text-h4 text-text-primary">{service.title}</span>
+                    </span>
+                    <span aria-hidden="true" className="text-text-secondary">
+                      {isExpanded ? "−" : "+"}
+                    </span>
+                  </button>
+                  <div
+                    id={descriptionId}
+                    hidden={!isExpanded}
+                    className="border-t border-border-subtle px-5 pb-5 pt-4 sm:px-6 sm:pb-6"
+                  >
+                    {service.description && (
+                      <p className="whitespace-pre-line text-small text-text-secondary">
+                        {service.description}
+                      </p>
+                    )}
+                    {service.price && (
+                      <p className="mt-4 text-caption text-text-secondary">{service.price}</p>
+                    )}
                   </div>
-                )}
+                </Card>
+              );
+            })}
+          </StaggerReveal>
+        )}
+      </Section>
 
-                <h2 className="text-xl font-bold mb-3 group-hover:text-black">
-                  {service.title}
-                </h2>
-
-                <p className="text-gray-600 mb-4 group-hover:text-black text-left">
-                  {service.description}
-                </p>
-
-                {service.price && (
-                  <div className="font-semibold text-blue-600">
-                    {service.price}
-                  </div>
-                )}
-
-              </div>
-            );
-          })}
-
-        </div>
-      )}
-    </div>
+      <Section className="pt-0">
+        <Reveal>
+          <Card className="relative overflow-hidden text-center">
+            <div
+              aria-hidden="true"
+              className="accent-glow-bottom pointer-events-none absolute inset-0"
+            />
+            <div className="relative">
+              <p className="text-small text-text-secondary">Have a project in mind?</p>
+              <h2 className="mt-3 text-h2">Let’s talk about it.</h2>
+              <Button as={Link} to="/contact" size="lg" className="mt-6">
+                Contact
+                <ArrowRight aria-hidden="true" size={16} />
+              </Button>
+            </div>
+          </Card>
+        </Reveal>
+      </Section>
+    </>
   );
 }
 

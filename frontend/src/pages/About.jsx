@@ -1,250 +1,181 @@
 import { useEffect, useState } from "react";
-import api from "../api/axios";
-import { MdWavingHand } from "react-icons/md";
-import Typewriter from "../components/Typewriter";
+import { ArrowDownToLine } from "lucide-react";
 import { FaLinkedin } from "react-icons/fa";
-import ExpandableText from "../components/ExpandableText";
-
-//const API_URL = import.meta.env.VITE_API_URL;
+import api from "../api/axios";
+import Reveal from "../components/Reveal";
+import {
+  Button,
+  Card,
+  Section,
+  SectionHeading,
+  Skeleton,
+} from "../components/ui";
+import useApiResource from "../hooks/useApiResource";
 
 function About() {
-
-  const [about, setAbout] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-  //const [showFullImage, setShowFullImage] = useState(false);
+  const { data, loading, error, retry } = useApiResource("/api/abouts");
+  const about = data?.[0];
+  const [cvUrl, setCvUrl] = useState("");
+  const [cvError, setCvError] = useState(false);
+  const [cvAttempt, setCvAttempt] = useState(0);
 
   useEffect(() => {
-    const loadAbout = async () => {
-      try {
-        const res = await api.get("/api/abouts");
+    if (!about?.id || !about.cv_file) return undefined;
+    let active = true;
 
-        // Use first record
-        if (res.data.length > 0) {
-          setAbout(res.data[0]);
+    api
+      .get(`/api/download-cv/${about.id}`)
+      .then((response) => {
+        if (active && typeof response.data?.url === "string") {
+          setCvUrl(response.data.url);
+          setCvError(false);
         }
-      } catch (err) {
-        console.log(err);
-        setError("Failed to load About information.");
-      } finally {
-        setLoading(false);
-      }
+      })
+      .catch(() => {
+        if (active) setCvError(true);
+      });
+
+    return () => {
+      active = false;
     };
-
-    loadAbout();
-  }, []);
-
-  if (loading) {
-    return (
-      <div className="w-full mx-auto px-6 py-16 animate-pulse">
-
-        {/* Header */}
-        <div className="text-center mb-12">
-          <div className="h-10 w-72 bg-gray-300 rounded mx-auto mb-4"></div>
-          <div className="h-5 w-72 bg-gray-200 rounded mx-auto"></div>
-        </div>
-
-        {/* Content */}
-        <div className="grid md:grid-cols-2 gap-10 items-start">
-
-          {/* Image */}
-          <div className="flex justify-center">
-            <div className="w-72 h-72 rounded-full bg-gray-300"></div>
-          </div>
-
-          {/* Details */}
-          <div className="bg-gray-300">
-
-            <div className="space-y-3 mb-8">
-              <div className="h-4 bg-white/30 rounded w-full"></div>
-              <div className="h-4 bg-white/30 rounded w-11/12"></div>
-              <div className="h-4 bg-white/30 rounded w-10/12"></div>
-              <div className="h-4 bg-white/30 rounded w-9/12"></div>
-              <div className="h-4 bg-white/30 rounded w-8/12"></div>
-            </div>
-
-            <div className="bg-white/20 rounded-lg p-6 space-y-4">
-              <div className="h-5 bg-white/30 rounded w-2/3"></div>
-              <div className="h-5 bg-white/30 rounded w-1/2"></div>
-              <div className="h-5 bg-white/30 rounded w-3/4"></div>
-
-              <div className="pt-4">
-                <div className="h-6 bg-white/30 rounded w-48 mb-3"></div>
-                <div className="h-4 bg-white/20 rounded w-full mb-5"></div>
-
-                <div className="flex gap-3">
-                  <div className="h-10 w-28 bg-white/30 rounded-lg"></div>
-                  <div className="h-10 w-32 bg-white/30 rounded-lg"></div>
-                </div>
-              </div>
-
-            </div>
-
-          </div>
-
-        </div>
-      </div>
-    );
-  }
-
-  if (error) {
-    return (
-      <div className="text-center py-20 text-red-600">
-        {error}
-      </div>
-    );
-  }
-
-  if (!about) {
-    return (
-      <div className="text-center py-20">
-        No About Information Found
-      </div>
-    );
-  }
+  }, [about?.cv_file, about?.id, cvAttempt]);
 
   return (
-    <div className="w-full mx-auto mt-0 px-6 py-16 bg-cover bg-center bg-no-repeat overflow-hidden"
-      style={{
-        // backgroundImage: "url('/about.jpg')",
-        backgroundSize: "cover",
-        backgroundPosition: "center",
-      }}
-    >
-
-      {/* Header */}
-      <div className="text-center mb-12">
-        <h1 className="flex items-center justify-center text-4xl font-bold mb-4 text-gray-200 animate-bounce">
-          <MdWavingHand className="text-green-400" />
-          {about.title}
-        </h1>
-
-        {about.subtitle && (
-          <p className="text-xl text-gray-200">
-            <Typewriter
-              text={about.subtitle}
-              speed={70}
-              restartDelay={10000}
-              cursorSpeed={400}
-            />
-          </p>
-        )}
-      </div>
-
-      {/* Content */}
-      <div className="grid md:grid-cols-2 gap-0 items-start">
-
-        {/* Image */}
-        <div className="flex p-4 justify-center">
-          <div>
-            {about.image ? (
-              <img
-                src={about.image}
-                alt={about.title}
-                className="w-72 h-72 object-cover rounded-full border-4 border-orange-400 shadow-xl transition duration-300 hover:scale-105"
-              />
-
-            ) : (
-              <div className="bg-gray-200 h-80 rounded-xl flex items-center justify-center">
-                No Image
-              </div>
-            )}
-
-            <blockquote className="mt-40 max-w-xs rounded-xl bg-slate-400 bg-opacity-50 text-lg p-14 transition-all hover:scale-105 duration-200 border-l-4 border-orange-400 text-center text-gray-200 shadow-lg">
-              <div className="italic">
-                "Building modern web experiences that are fast, functional, and user-focused."
-              </div>
-              <div className="flex gap-1 bg-gray-100 items-center justify-center mx-8 mt-8 px-2 py-2 rounded-lg w-32 font-semibold text-blue-500">
-
-                <a href="https://www.linkedin.com/in/mezmur-esmelalem-231860416"
-                  target="_blank"
-                  rel="noopener noreferrer">
-                  <FaLinkedin /></a>
-                <a href="https://www.linkedin.com/in/mezmur-esmelalem-231860416"
-                  className="hover:underline"
-                  target="_blank"
-                  rel="noopener noreferrer">
-                  Connect</a>
-              </div>
-            </blockquote>
-
-
+    <Section className="pt-[clamp(6rem,10vw,9rem)]">
+      {loading ? (
+        <>
+          <div className="mb-10">
+            <Skeleton className="h-4 w-24" />
+            <Skeleton className="mt-4 h-12 w-2/3" />
+            <Skeleton className="mt-4 h-5 w-1/2" />
           </div>
-        </div>
-
-        {/* Details */}
-        {/* <div> */}
-        {/* 
-          <h2 className="text-2xl font-bold mb-4">
-            About Me
-          </h2> */}
-        <div className="mt-8 mr-2 bg-[#062b32] text-white rounded-2xl shadow-xl p-6 transition duration-300 hover:scale-105">
-
-          <div className="text-gray-200 mb-6">
-            <ExpandableText
-              text={about.description}
-              buttonClassName="text-blue-600"
-            />
+          <div className="grid gap-8 md:grid-cols-[minmax(16rem,0.8fr)_minmax(0,1.2fr)]">
+            <Skeleton className="aspect-[4/5] w-full rounded-card" />
+            <Card className="space-y-4">
+              <Skeleton className="h-4 w-full" />
+              <Skeleton className="h-4 w-full" />
+              <Skeleton className="h-4 w-5/6" />
+            </Card>
           </div>
-          {/* <div className="bg-white/20 p-4 rounded-lg"> */}
-          {/* <div className="space-y-3 "> */}
-          <div className="bg-white/20 p-6 rounded-lg">
+        </>
+      ) : error ? (
+        <Card role="alert">
+          <p className="text-body text-text-secondary">About information could not be loaded.</p>
+          <Button className="mt-4" onClick={retry}>Retry</Button>
+        </Card>
+      ) : !about ? (
+        <Card>
+          <SectionHeading as="h1" eyebrow="About" title="About me" />
+          <p className="mt-4 text-small text-text-secondary">No About information is available yet.</p>
+        </Card>
+      ) : (
+        <>
+          <Reveal>
+            <SectionHeading
+              as="h1"
+              eyebrow="About"
+              title={about.title || "About me"}
+              description={about.subtitle || undefined}
+            />
+          </Reveal>
 
-            {about.email && (
-              <p className="mb-3">
-                <strong>Email:</strong> {about.email}
-              </p>
-            )}
-
-            {about.phone && (
-              <p className="mb-3">
-                <strong>Phone:</strong> {about.phone}
-              </p>
-            )}
-
-            {about.location && (
-              <p className="mb-5">
-                <strong>Location:</strong> {about.location}
-              </p>
-            )}
-
-            {about.cv_file && (
-              <>
-                <h3 className="text-xl font-bold mb-2">
-                  Resume / Curriculum Vitae
-                </h3>
-
-                <p className="mb-4 text-blue-100">
-                  Interested in my experience and skills? View or download my CV.
-                </p>
-
-                <div className="flex gap-3">
+          <div className="mt-10 grid items-start gap-8 md:grid-cols-[minmax(16rem,0.8fr)_minmax(0,1.2fr)]">
+            <Reveal className="md:sticky md:top-24">
+              <div className="aspect-[4/5] overflow-hidden rounded-card border border-border-subtle bg-surface-card shadow-top">
+                {about.image ? (
+                  <img
+                    src={about.image}
+                    alt={about.title || "Portrait"}
+                    loading="lazy"
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  <div className="grid h-full place-items-center text-small text-text-secondary">
+                    No portrait available
+                  </div>
+                )}
+              </div>
+              {(about.email || about.phone || about.location) && (
+                <Card className="mt-4 space-y-3 p-5">
+                  {about.email && (
+                    <p className="break-all text-small text-text-secondary">
+                      <span className="text-text-primary">Email</span>
+                      <br />
+                      <a className="hover:text-text-primary" href={`mailto:${about.email}`}>{about.email}</a>
+                    </p>
+                  )}
+                  {about.phone && (
+                    <p className="text-small text-text-secondary">
+                      <span className="text-text-primary">Phone</span>
+                      <br />
+                      <a className="hover:text-text-primary" href={`tel:${about.phone}`}>{about.phone}</a>
+                    </p>
+                  )}
+                  {about.location && (
+                    <p className="text-small text-text-secondary">
+                      <span className="text-text-primary">Location</span>
+                      <br />
+                      {about.location}
+                    </p>
+                  )}
                   <a
-                    href={about.cv_file}
+                    href="https://www.linkedin.com/in/mezmur-esmelalem-231860416"
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="bg-white hover:bg-gray-300 text-blue-600 px-5 py-2 rounded-lg font-semibold"
+                    className="inline-flex items-center gap-2 text-small text-text-secondary hover:text-text-primary"
                   >
-                    View
+                    <FaLinkedin aria-hidden="true" size={16} />
+                    LinkedIn
                   </a>
+                </Card>
+              )}
+            </Reveal>
 
-                  <a
-                     href={`${about.cv_file}?download=Mezmur_Esmelalem_CV.pdf`}
-                    className="bg-green-500 hover:bg-green-600 text-white px-5 py-2 rounded-lg font-semibold"
-                  >
-                    Download
-                  </a>
-                </div>
-              </>
-            )}
-
+            <Reveal delay={90}>
+              <article className="max-w-[65ch]">
+                <h2 className="text-h3">The story</h2>
+                {about.description ? (
+                  <div className="mt-5 space-y-5 whitespace-pre-line text-body leading-relaxed text-text-secondary">
+                    {about.description}
+                  </div>
+                ) : (
+                  <p className="mt-5 text-small text-text-secondary">
+                    A longer introduction has not been added yet.
+                  </p>
+                )}
+                {about.cv_file && (
+                  <div className="mt-8">
+                    {cvUrl ? (
+                      <Button as="a" href={cvUrl} target="_blank" rel="noopener noreferrer" variant="secondary">
+                        <ArrowDownToLine aria-hidden="true" size={16} />
+                        Download CV
+                      </Button>
+                    ) : cvError ? (
+                      <div role="alert">
+                        <p className="mb-3 text-small text-text-secondary">
+                          The CV could not be prepared for download.
+                        </p>
+                        <Button
+                          variant="secondary"
+                          onClick={() => {
+                            setCvError(false);
+                            setCvAttempt((attempt) => attempt + 1);
+                          }}
+                        >
+                          Retry CV
+                        </Button>
+                      </div>
+                    ) : (
+                      <Button disabled loading variant="secondary">Preparing CV</Button>
+                    )}
+                  </div>
+                )}
+              </article>
+            </Reveal>
           </div>
-        </div>
-        {/* </div> */}
-
-      </div>
-
-    </div>
+        </>
+      )}
+    </Section>
   );
 }
 

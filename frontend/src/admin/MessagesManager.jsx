@@ -1,11 +1,17 @@
 import { useEffect, useState } from "react";
 import api from "../api/axios";
 import echo from "../echo";
+import AdminConfirmDialog from "../components/AdminConfirmDialog";
+import { AdminLoading } from "../components/AdminLoading";
+import AdminPageHeading from "../components/AdminPageHeading";
+import { Badge, Button, Card } from "../components/ui";
 
 function MessagesManager() {
   const [messages, setMessages] = useState([]);
   const [loading, setLoading] = useState(true);
   const [selectedMessage, setSelectedMessage] = useState(null);
+  const [pendingDeleteId, setPendingDeleteId] = useState(null);
+  const [deleting, setDeleting] = useState(false);
 
 
    // ================= REQUEST NOTIFICATION PERMISSION =================
@@ -41,16 +47,12 @@ function MessagesManager() {
   };
 
 
-  loadMessages();
-
-
   // REAL-TIME NEW MESSAGE LISTENER
-  echo
-  .private("admin.messages")
-  .listen(".new-message", (event) => {
+  const channel = echo.private("admin.messages");
+  const handleNewMessage = (event) => {
       setMessages((previousMessages) => [
         event.message,
-        ...previousMessages
+        ...previousMessages.filter((message) => message.id !== event.message.id),
       ]);
 
 
@@ -60,12 +62,13 @@ function MessagesManager() {
           body: `${event.message.name}: ${event.message.title}`
         });
       }
-
-    });
+  };
+  void loadMessages();
+  channel.listen(".new-message", handleNewMessage);
 
 
   return () => {
-    echo.leave("admin.messages");
+    channel.stopListening(".new-message", handleNewMessage);
   };
 
 
@@ -73,13 +76,15 @@ function MessagesManager() {
 
   // ================= DELETE MESSAGE =================
   const deleteMessage = async (id) => {
-    if (!confirm("Delete this message?")) return;
-
+    setDeleting(true);
     try {
       await api.delete(`/api/messages/${id}`);
+      setPendingDeleteId(null);
       fetchMessages();
     } catch (err) {
       console.log(err);
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -94,113 +99,124 @@ function MessagesManager() {
   };
 
   if (loading) {
-    return (
-    <div className="flex justify-center items-center py-20">
-      <div className="w-10 h-10 border-4 border-red-600 border-t-transparent rounded-full animate-spin"></div>
-    </div>
-  );
+    return <AdminLoading label="Loading messages" />;
   }
 
   return (
     <div className="max-w-6xl mx-auto p-6">
 
-      <h1 className="text-3xl font-bold mb-6 text-white">
-        Messages Manager
-      </h1>
+      <AdminPageHeading title="Messages" description="Review contact messages and update their status." />
+
+      {messages.length === 0 && (
+        <Card className="text-small text-text-secondary">No messages have been received yet.</Card>
+      )}
 
       {/* LIST */}
       <div className="grid md:grid-cols-2 gap-4">
 
         {messages.map((msg) => (
-          <div
+          <Card
             key={msg.id}
-            className="border rounded-lg p-4 shadow bg-white"
+            interactive
+            className="admin-spotlight"
           >
             <h2 className="font-bold text-lg">
               {msg.title}
             </h2>
 
-            <p className="text-sm text-gray-600">
+            <p className="text-small text-text-secondary">
               From: {msg.name} ({msg.email})
             </p>
 
-            <p className="mt-2 text-gray-700">
+            <p className="mt-2 whitespace-pre-wrap text-small text-text-secondary">
               {msg.message}
             </p>
 
             <p className="mt-2 text-sm">
               Status:{" "}
-              <span className="font-bold text-blue-600">
+              <Badge variant={msg.status === "Unread" ? "accent" : "neutral"}>
                 {msg.status}
-              </span>
+              </Badge>
             </p>
 
             {/* ACTIONS */}
             <div className="flex gap-2 mt-4">
 
-              <button
+              <Button
                 onClick={() => setSelectedMessage(msg)}
-                className="bg-blue-500 text-white px-3 py-1 rounded"
+                variant="secondary"
+                size="sm"
               >
                 View
-              </button>
+              </Button>
 
-              <button
+              <Button
                 onClick={() => updateStatus(msg.id, "Read")}
-                className="bg-green-500 text-white px-3 py-1 rounded"
+                variant="ghost"
+                size="sm"
               >
                 Mark Read
-              </button>
+              </Button>
 
-              <button
+              <Button
                 onClick={() => updateStatus(msg.id, "Replied")}
-                className="bg-yellow-500 text-white px-3 py-1 rounded"
+                variant="ghost"
+                size="sm"
               >
                 Replied
-              </button>
+              </Button>
 
-              <button
-                onClick={() => deleteMessage(msg.id)}
-                className="bg-red-600 text-white px-3 py-1 rounded"
+              <Button
+                onClick={() => setPendingDeleteId(msg.id)}
+                variant="ghost"
+                size="sm"
               >
                 Delete
-              </button>
+              </Button>
 
             </div>
-          </div>
+            </Card>
         ))}
       </div>
 
       {/* MODAL / DETAIL VIEW */}
       {selectedMessage && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center">
+        <div className="fixed inset-0 z-[80] flex items-center justify-center bg-background-base/90 p-4 backdrop-blur-sm">
 
-          <div className="bg-white p-6 rounded-lg w-[400px]">
+          <Card className="max-h-[80vh] w-full max-w-lg overflow-y-auto">
 
             <h2 className="text-xl font-bold mb-2">
               {selectedMessage.title}
             </h2>
 
-            <p className="text-sm text-gray-600 mb-2">
+            <p className="mb-2 text-small text-text-secondary">
               {selectedMessage.name} ({selectedMessage.email})
             </p>
 
-            <p className="mb-4">
+            <p className="mb-4 whitespace-pre-wrap text-small text-text-secondary">
               {selectedMessage.message}
             </p>
 
-            <button
+            <Button
               onClick={() => setSelectedMessage(null)}
-              className="bg-gray-600 text-white px-4 py-2 rounded"
+              variant="secondary"
             >
               Close
-            </button>
+            </Button>
 
-          </div>
+          </Card>
 
         </div>
       )}
 
+      <AdminConfirmDialog
+        open={pendingDeleteId !== null}
+        title="Delete message?"
+        description="This message will be permanently removed."
+        onCancel={() => setPendingDeleteId(null)}
+        onConfirm={() => deleteMessage(pendingDeleteId)}
+        loading={deleting}
+      />
     </div>
   );
 }

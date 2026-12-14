@@ -1,14 +1,17 @@
 import { Link } from "react-router-dom";
+import { Button, Section } from "../components/ui";
 
 function NotFound() {
   return (
-    <div className="flex flex-col items-center justify-center py-20 text-center text-white">
-      <h1 className="text-3xl font-bold mb-4">Page not found</h1>
-      <p className="mb-6">The page you are looking for does not exist.</p>
-      <Link to="/" className="text-blue-300 underline">
-        Return home
-      </Link>
-    </div>
+    <Section className="flex min-h-[65svh] items-center justify-center pt-[clamp(6rem,10vw,9rem)]">
+      <div className="text-center">
+        <h1 className="mt-3 text-display">404</h1>
+        <p className="mt-4 text-body text-text-secondary">
+          The page you’re looking for doesn’t exist.
+        </p>
+        <Button as={Link} to="/" className="mt-7">Go home</Button>
+      </div>
+    </Section>
   );
 }
 

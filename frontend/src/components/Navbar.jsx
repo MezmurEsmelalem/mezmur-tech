@@ -1,258 +1,265 @@
-import logo from "../assets/logo.png";
-import { Link } from "react-router-dom";
-import { useState, useEffect } from "react";
-import { HiMenu, HiX} from "react-icons/hi";
-import { FaHome } from "react-icons/fa";
-import { useNavigate } from "react-router-dom";
+import { useEffect, useRef, useState } from "react";
+import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
+import { Menu, X } from "lucide-react";
 import { useAuth } from "../context/useAuth";
-//import ThemeToggle from "./ThemeToggle";
+import Button from "./ui/Button";
+import {
+  announceMobileMenuOpen,
+  MOBILE_MENU_OPEN_EVENT,
+} from "./mobileMenuEvents";
+
+const links = [
+  { label: "About", to: "/abouts" },
+  { label: "Projects", to: "/projects" },
+  { label: "Skills", to: "/skills" },
+  { label: "Services", to: "/services" },
+  { label: "Writing", to: "/blogs" },
+];
+
+function NavigationLink({ link, onClick, mobile = false }) {
+  return (
+    <NavLink
+      to={link.to}
+      onClick={onClick}
+      className={({ isActive }) =>
+        `relative rounded-control px-3 py-2 text-small transition-opacity duration-fast ${
+          isActive ? "text-text-primary" : "text-text-secondary hover:text-text-primary"
+        } ${mobile ? "block text-center text-h4" : ""}`
+      }
+    >
+      {({ isActive }) => (
+        <>
+          {link.label}
+          {isActive && (
+            <span
+              aria-hidden="true"
+              className={`absolute bg-accent ${mobile ? "bottom-0 left-1/2 h-0.5 w-5 -translate-x-1/2" : "-bottom-1 left-3 right-3 h-px"}`}
+            />
+          )}
+        </>
+      )}
+    </NavLink>
+  );
+}
 
 function Navbar() {
   const [menuOpen, setMenuOpen] = useState(false);
-    useEffect(() => {
-    if (menuOpen) {
-      document.body.style.overflow = "hidden";
-    } else {
-      document.body.style.overflow = "auto";
-    }
+  const [scrolled, setScrolled] = useState(false);
+  const menuRef = useRef(null);
+  const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const { user, loading, logout } = useAuth();
+  const isAdminRoute = pathname.startsWith("/admin");
+
+  useEffect(() => {
+    let frame = 0;
+    const updateScrollState = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => setScrolled(window.scrollY > 8));
+    };
+
+    updateScrollState();
+    window.addEventListener("scroll", updateScrollState, { passive: true });
 
     return () => {
-      document.body.style.overflow = "auto";
+      cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", updateScrollState);
+    };
+  }, []);
+
+  useEffect(() => {
+    const handleOtherMenuOpen = (event) => {
+      if (event.detail !== "public") setMenuOpen(false);
+    };
+
+    window.addEventListener(MOBILE_MENU_OPEN_EVENT, handleOtherMenuOpen);
+    return () => window.removeEventListener(MOBILE_MENU_OPEN_EVENT, handleOtherMenuOpen);
+  }, []);
+
+  useEffect(() => {
+    if (!menuOpen) return undefined;
+
+    const previousOverflow = document.body.style.overflow;
+    const previousFocus = document.activeElement;
+    document.body.style.overflow = "hidden";
+    menuRef.current?.querySelector("button, a")?.focus();
+
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") {
+        setMenuOpen(false);
+        return;
+      }
+
+      if (event.key !== "Tab") return;
+
+      const focusable = menuRef.current?.querySelectorAll(
+        'a[href], button:not([disabled])',
+      );
+      if (!focusable?.length) return;
+
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+
+    document.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener("keydown", handleKeyDown);
+      if (previousFocus instanceof HTMLElement) previousFocus.focus();
     };
   }, [menuOpen]);
-  const navigate = useNavigate();
-
-  const {user, loading, logout} = useAuth();
 
   const handleLogout = async () => {
-
     await logout();
-
     navigate("/admin/login");
+    setMenuOpen(false);
+  };
 
-};
+  const closeMenu = () => setMenuOpen(false);
 
   return (
-<nav>
-
-  {/* Top */}
-  <div className="fixed top-0 left-0 z-50 w-full bg-white shadow flex items-center justify-between px-4 py-3">
-
-    <div className="flex items-center gap-2">
-
-      <Link to="/">
-        <img
-          src={logo}
-          alt="Logo"
-          className="h-10 w-14"
-        />
-      </Link>
-
-      <Link
-        to="/"
-        className="text-2xl md:text-4xl font-bold text-blue-600 md:hover:text-orange-500"
+    <header
+      className={`fixed inset-x-0 top-0 z-50 h-16 border-b transition-opacity duration-base ${
+        scrolled
+          ? "border-border-subtle bg-background-base/80 backdrop-blur-xl"
+          : "border-transparent bg-transparent"
+      }`}
+    >
+      <nav
+        aria-label="Main navigation"
+        className="mx-auto flex h-full max-w-content items-center justify-between px-container"
       >
-        Mezmur Tech
-      </Link>
+        <Link
+          to="/"
+          aria-label="Mezmur Tech home"
+          className="flex shrink-0 items-center gap-2 text-text-primary"
+        >
+          <span
+            aria-hidden="true"
+            className="grid h-7 w-7 place-items-center rounded-control border border-border-strong text-caption font-semibold"
+          >
+            M
+          </span>
+          <span className="text-small font-medium tracking-tight">Mezmur Tech</span>
+        </Link>
 
-    </div>
+        <div className="absolute left-1/2 hidden -translate-x-1/2 items-center gap-1 md:flex">
+          {links.map((link) => (
+            <NavigationLink key={link.to} link={link} />
+          ))}
+        </div>
 
-    {/* Desktop slogan */}
+        <div className="hidden items-center gap-2 md:flex">
+          <Button as={Link} to="/contact" size="sm">
+            Contact
+          </Button>
+          {!loading && (
+            <Button
+              as={Link}
+              to={user ? "/admin/dashboard" : "/admin/login"}
+              variant="ghost"
+              size="sm"
+              aria-current={user && isAdminRoute ? "page" : undefined}
+              className={user && isAdminRoute ? "!text-text-primary" : ""}
+            >
+              {user ? "Dashboard" : "Login"}
+              {user && isAdminRoute && (
+                <span aria-hidden="true" className="h-1.5 w-1.5 rounded-pill bg-accent" />
+              )}
+            </Button>
+          )}
+          {!loading && user && (
+            <Button onClick={handleLogout} variant="ghost" size="sm">
+              Log out
+            </Button>
+          )}
+        </div>
 
-    <h2 className="hidden lg:block uppercase tracking-widest text-1xl">
-      Transforming challenges into innovative solutions
-    </h2>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="md:hidden"
+          onClick={() => {
+            announceMobileMenuOpen("public");
+            setMenuOpen(true);
+          }}
+          aria-label="Open navigation menu"
+          aria-haspopup="dialog"
+          aria-expanded={menuOpen}
+        >
+          <Menu aria-hidden="true" size={20} />
+        </Button>
+      </nav>
 
-    {/* Mobile Menu Button */}
-
-    <button
-  className="md:hidden"
-  onClick={() => setMenuOpen(true)}
->
-  <HiMenu size={30} />
-</button>
-
-  </div>
-
-  {/* Desktop Menu */}
-
-  <div className="hidden md:flex mt-16 items-center gap-6 bg-[#55b7ca] px-6 py-3 text-white font-medium">
-
-    <Link to="/" className="hover:text-blue-600 text-lg"><FaHome /></Link>
-
-    <Link to="/abouts" className="hover:text-blue-600">About Me</Link>
-
-    <Link to="/projects" className="hover:text-blue-600">Projects</Link>
-
-    <Link to="/skills" className="hover:text-blue-600">Skills</Link>
-
-    <Link to="/services" className="hover:text-blue-600">Services</Link>
-
-    <Link to="/contact" className="hover:text-blue-600">Contact</Link>
-
-    <Link to="/blogs" className="hover:text-blue-600">Blogs</Link>
-
-    {!loading && (
-      user ? (
-        <div className="ml-auto flex items-center gap-4">
-          
-          <Link
-            to="/admin/dashboard"
-            className="flex items-center gap-3 hover:opacity-80 transition">             
-            
-
-          <div className="w-10 h-10 rounded-full bg-blue-600 text-white flex items-center justify-center font-bold">
-            {user.name.charAt(0).toUpperCase()}
+      {menuOpen && (
+        <div
+          id="mobile-navigation"
+          ref={menuRef}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Site navigation"
+          className="fixed inset-0 z-[60] flex min-h-screen flex-col bg-background-base px-container pb-8 pt-5 md:hidden"
+        >
+          <div className="flex items-center justify-between">
+            <Link to="/" onClick={closeMenu} className="text-small font-medium">
+              Mezmur Tech
+            </Link>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={closeMenu}
+              aria-label="Close navigation menu"
+            >
+              <X aria-hidden="true" size={22} />
+            </Button>
           </div>
 
-          <span className="font-semibold text-white">
-            {user.name}
-          </span>
-          </Link>
+          <div className="flex flex-1 flex-col items-center justify-center gap-5">
+            <NavigationLink link={{ label: "Home", to: "/" }} onClick={closeMenu} mobile />
+            {links.map((link) => (
+              <NavigationLink key={link.to} link={link} onClick={closeMenu} mobile />
+            ))}
+          </div>
 
-          <button
-            onClick={handleLogout}
-            className="bg-red-600 px-3 py-2 rounded-lg hover:bg-red-700"
-          >
-            Logout
-          </button>
-
+          <div className="flex flex-wrap gap-2">
+            <Button as={Link} to="/contact" size="lg" onClick={closeMenu} className="flex-1">
+              Contact
+            </Button>
+            {!loading && (
+              <Button
+                as={Link}
+                to={user ? "/admin/dashboard" : "/admin/login"}
+                variant="ghost"
+                size="lg"
+                onClick={closeMenu}
+              >
+                {user ? "Dashboard" : "Login"}
+                {user && isAdminRoute && (
+                  <span aria-hidden="true" className="h-1.5 w-1.5 rounded-pill bg-accent" />
+                )}
+              </Button>
+            )}
+            {!loading && user && (
+              <Button variant="ghost" onClick={handleLogout}>
+                Log out
+              </Button>
+            )}
+          </div>
         </div>
-      ) : (
-        <Link
-          to="/admin/login"
-          className="ml-auto bg-blue-600 px-4 py-2 rounded-lg hover:bg-white hover:text-blue-600"
-        >
-          Login
-        </Link>
-      )
-    )}
-
-  </div>
-
-  {/* Mobile Menu */}
-
-<div
-  className={`fixed inset-0 z-[999] md:hidden ${
-    menuOpen ? "pointer-events-auto" : "pointer-events-none"
-  }`}
->
-  {/* Overlay */}
-  <div
-    onClick={() => setMenuOpen(false)}
-    className={`absolute inset-0 bg-black/40 backdrop-blur-sm transition-opacity duration-300 ${
-      menuOpen ? "opacity-100" : "opacity-0"
-    }`}
-  />
-
-  {/* Menu */}
-  <div
-    className={`absolute top-0 right-0 h-full w-2/3 max-w-sm bg-[#062b32] text-white flex flex-col overflow-y-auto shadow-2xl
-      transform transition-all duration-500 ease-in-out
-      ${
-        menuOpen
-          ? "translate-x-0 opacity-100"
-          : "translate-x-full opacity-0"
-      }`}
-  >
-    <div className="flex justify-end p-4">
-      <button onClick={() => setMenuOpen(false)}>
-        <HiX size={32} />
-      </button>
-    </div>
-
-    <Link
-      to="/"
-      onClick={() => setMenuOpen(false)}
-      className="px-5 py-3 hover:bg-gray-500 transition-colors"
-    >
-      Home
-    </Link>
-
-    <Link
-      to="/abouts"
-      onClick={() => setMenuOpen(false)}
-      className="px-5 py-3 hover:bg-gray-500 transition-colors"
-    >
-      About Me
-    </Link>
-
-    <Link
-      to="/projects"
-      onClick={() => setMenuOpen(false)}
-      className="px-5 py-3 hover:bg-gray-500 transition-colors"
-    >
-      Projects
-    </Link>
-
-    <Link
-      to="/skills"
-      onClick={() => setMenuOpen(false)}
-      className="px-5 py-3 hover:bg-gray-500 transition-colors"
-    >
-      Skills
-    </Link>
-
-    <Link
-      to="/services"
-      onClick={() => setMenuOpen(false)}
-      className="px-5 py-3 hover:bg-gray-500 transition-colors"
-    >
-      Services
-    </Link>
-
-    <Link
-      to="/contact"
-      onClick={() => setMenuOpen(false)}
-      className="px-5 py-3 hover:bg-gray-500 transition-colors"
-    >
-      Contact
-    </Link>
-
-    <Link
-      to="/blogs"
-      onClick={() => setMenuOpen(false)}
-      className="px-5 py-3 hover:bg-gray-500 transition-colors"
-    >
-      Blogs
-    </Link>
-
-    {!loading &&
-      (user ? (
-        <div className="flex flex-col gap-4 px-5 py-4">
-          <Link
-            to="/admin/dashboard"
-            onClick={() => setMenuOpen(false)}
-            className="flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-orange-500 transition"
-          >
-            <div className="w-10 h-10 rounded-full bg-blue-600 text-white flex items-center justify-center font-bold">
-              {user.name.charAt(0).toUpperCase()}
-            </div>
-
-            <span className="font-semibold">{user.name}</span>
-          </Link>
-
-          <button
-            onClick={handleLogout}
-            className="bg-red-600 mx-5 py-2 rounded-lg hover:bg-red-700"
-          >
-            Logout
-          </button>
-        </div>
-      ) : (
-        <Link
-          to="/admin/login"
-          onClick={() => setMenuOpen(false)}
-          className="mx-5 my-4 text-center bg-blue-600 rounded py-2 hover:bg-white hover:text-blue-600"
-        >
-          Login
-        </Link>
-      ))}
-  </div>
-</div>
-
-</nav>
-);
+      )}
+    </header>
+  );
 }
 
 export default Navbar;

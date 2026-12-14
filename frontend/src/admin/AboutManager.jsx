@@ -1,5 +1,9 @@
 import { useEffect, useState } from "react";
 import api from "../api/axios";
+import AdminConfirmDialog from "../components/AdminConfirmDialog";
+import { AdminLoading } from "../components/AdminLoading";
+import AdminPageHeading from "../components/AdminPageHeading";
+import { Button, Card, Input, Label, Textarea } from "../components/ui";
 
 //const API_URL = import.meta.env.VITE_API_URL;
 
@@ -9,6 +13,8 @@ function AboutManager() {
   const [loading, setLoading] = useState(true);
 
   const [editingId, setEditingId] = useState(null);
+  const [pendingDeleteId,setPendingDeleteId]=useState(null);
+  const [deleting,setDeleting]=useState(false);
 
   const [form, setForm] = useState({
     title: "",
@@ -223,24 +229,16 @@ function AboutManager() {
   // ================= DELETE =================
 
   const handleDelete = async(id)=>{
-
-
-    if(!confirm("Delete this About record?")) return;
-
-
+    setDeleting(true);
     try{
-
       await api.delete(`/api/abouts/${id}`);
-
+      setPendingDeleteId(null);
       fetchAbouts();
-
-
     }catch(err){
-
       console.log(err);
-
+    } finally {
+      setDeleting(false);
     }
-
   };
 
 
@@ -275,16 +273,7 @@ function AboutManager() {
 
 
   if(loading){
-
-    return(
-
-      <div className="flex justify-center items-center py-20">
-
-        <div className="w-10 h-10 border-4 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
-
-      </div>
-
-    );
+    return <AdminLoading label="Loading About information" />;
 
   }
 
@@ -296,58 +285,57 @@ return (
 <div className="max-w-6xl mx-auto p-6">
 
 
-<h1 className="text-3xl font-bold mb-6">
-About Manager
-</h1>
+<AdminPageHeading title="About" description="Update your profile, contact details, and CV." />
 
 
 
-<form
+<Card
+as="form"
 onSubmit={handleSubmit}
-className="bg-gray-100 p-6 rounded-lg grid grid-cols-1 md:grid-cols-2 gap-4 mb-8"
+className="mb-8 grid grid-cols-1 gap-4 md:grid-cols-2"
 >
 
-<div><label className="block font-semibold mb-1">
+<div><Label htmlFor="about-title">
     Title
-  </label>
-<input
+  </Label>
+<Input
+id="about-title"
 name="title"
 value={form.title}
 onChange={handleChange}
 placeholder="Title"
-className="p-2 border rounded w-80"
 />
 </div > 
 
 
-<div><label className="block font-semibold mb-1">
+<div><Label htmlFor="about-subtitle">
     Subtitle
-  </label>
-<input
+  </Label>
+<Input
+id="about-subtitle"
 name="subtitle"
 value={form.subtitle}
 onChange={handleChange}
 placeholder="Subtitle"
-className="p-2 border rounded w-80"
 />
 </div>
 
 
 
 {/* IMAGE UPLOAD */}
-<div><label className="block font-semibold mb-1">
+<div><Label htmlFor="about-image">
     Image
-  </label>
-<input
+  </Label>
+<Input
+id="about-image"
 type="file"
 accept="image/*"
 onChange={handleImageChange}
-className="p-2 border rounded w-80"
 />
 
 {editingId && abouts.find(a => a.id === editingId)?.image && (
 
-<p className="text-sm mt-2">
+<p className="text-small mt-2 text-text-secondary">
 
 Current Image:
 
@@ -355,7 +343,7 @@ Current Image:
 href={abouts.find(a => a.id === editingId).image}
 target="_blank"
 rel="noopener noreferrer"
-className="text-blue-600 underline ml-2"
+className="text-text-secondary underline ml-2 hover:text-text-primary"
 >
 {
 abouts.find(a => a.id === editingId).image.split("/").pop()
@@ -370,59 +358,60 @@ abouts.find(a => a.id === editingId).image.split("/").pop()
 
 
 
-<div><label className="block font-semibold mb-1">
+<div><Label htmlFor="about-email">
     Email
-  </label>
-<input
+  </Label>
+<Input
+id="about-email"
 name="email"
 value={form.email}
 onChange={handleChange}
 placeholder="Email"
-className="p-2 border rounded w-80"
 />
 </div>
 
 
-<div><label className="block font-semibold mb-1">
+<div><Label htmlFor="about-phone">
     Phone
-  </label>
-<input
+  </Label>
+<Input
+id="about-phone"
 name="phone"
 value={form.phone}
 onChange={handleChange}
 placeholder="Phone"
-className="p-2 border rounded w-80"
 />
 </div>
 
 
-<div><label className="block font-semibold mb-1">
+<div><Label htmlFor="about-location">
     Location
-  </label>
-<input
+  </Label>
+<Input
+id="about-location"
 name="location"
 value={form.location}
 onChange={handleChange}
 placeholder="Location"
-className="p-2 border rounded w-80"
 />
 </div>
 
 
 
-<div><label className="block font-semibold mb-1">
+<div><Label htmlFor="about-cv">
     Upload CV
-  </label>
-<input
+  </Label>
+<Input
+  id="about-cv"
   type="file"
   accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.webp"
   onChange={handleCvChange}
-  className="p-2 border rounded md:col-span-2 w-80"
+  className="md:col-span-2"
 />
 
 {editingId && abouts.find(a => a.id === editingId)?.cv_file && (
 
-<p className="text-sm mt-2">
+<p className="text-small mt-2 text-text-secondary">
 
 Current CV:
 
@@ -430,7 +419,7 @@ Current CV:
 href={abouts.find(a => a.id === editingId).cv_file}
 target="_blank"
 rel="noopener noreferrer"
-className="text-blue-600 underline ml-2"
+className="text-text-secondary underline ml-2 hover:text-text-primary"
 >
 {
 abouts.find(a => a.id === editingId).cv_file.split("/").pop()
@@ -444,11 +433,11 @@ abouts.find(a => a.id === editingId).cv_file.split("/").pop()
 
 
 
-<div><label className="block font-semibold mb-1">
+<div><Label htmlFor="about-description">
     Description
-  </label>
-<textarea
-
+  </Label>
+<Textarea
+id="about-description"
 name="description"
 
 value={form.description}
@@ -459,8 +448,7 @@ placeholder="Description"
 
 rows="5"
 
-className="p-2 border rounded md:col-span-2 w-80"
-
+className="md:col-span-2"
 />
 </div>
 
@@ -470,39 +458,35 @@ className="p-2 border rounded md:col-span-2 w-80"
 <div className="md:col-span-2 flex gap-3">
 
 
-<button
+<Button
 
 type="submit"
 
-className={`px-4 py-2 rounded text-white ${
-editingId
-?"bg-green-600"
-:"bg-blue-600"
-}`}
+variant={editingId ? "secondary" : "primary"}
 
 >
 
 {editingId ? "Update About":"Create About"}
 
-</button>
+</Button>
 
 
 
 {editingId && (
 
-<button
+<Button
 
 type="button"
 
 onClick={resetForm}
 
-className="bg-gray-500 text-white px-4 py-2 rounded"
+variant="ghost"
 
 >
 
 Cancel
 
-</button>
+</Button>
 
 )}
 
@@ -510,7 +494,7 @@ Cancel
 </div>
 
 
-</form>
+</Card>
 
 
 
@@ -522,9 +506,10 @@ Cancel
 {abouts.map((about)=>(
 
 
-<div
+<Card
 key={about.id}
-className="bg-white shadow rounded-lg p-5 border"
+interactive
+className="admin-spotlight"
 >
 
 
@@ -533,7 +518,7 @@ className="bg-white shadow rounded-lg p-5 border"
 
 <img
 
-src={about.image}
+alt={about.title || "About image"}
 
 className="w-40 h-40 object-cover rounded mb-4"
 
@@ -553,7 +538,7 @@ className="w-40 h-40 object-cover rounded mb-4"
 
 
 
-<p className="text-gray-500">
+<p className="text-small text-text-secondary">
 
 {about.subtitle}
 
@@ -561,7 +546,7 @@ className="w-40 h-40 object-cover rounded mb-4"
 
 
 
-<p className="mt-3">
+<p className="mt-3 text-small text-text-secondary">
 
 {about.description}
 
@@ -569,7 +554,7 @@ className="w-40 h-40 object-cover rounded mb-4"
 
 
 
-<div className="mt-3 text-sm">
+<div className="mt-3 text-small text-text-secondary">
 
 <p>Email: {about.email}</p>
 
@@ -585,7 +570,7 @@ className="w-40 h-40 object-cover rounded mb-4"
 href={about.cv_file}
 target="_blank"
 rel="noopener noreferrer"
-className="text-blue-600 underline"
+className="text-text-secondary underline hover:text-text-primary"
 >
 View File
 </a>
@@ -597,47 +582,55 @@ View File
 
 
 
-<div className="flex gap-3 mt-4">
+<div className="mt-4 flex gap-3">
 
 
-<button
+<Button
 
 onClick={()=>handleEdit(about)}
 
-className="bg-yellow-500 text-white px-3 py-1 rounded"
+variant="secondary"
+size="sm"
 
 >
 
 Edit
 
-</button>
+</Button>
 
  
 
-<button
+<Button
 
-onClick={()=>handleDelete(about.id)}
+onClick={()=>setPendingDeleteId(about.id)}
 
-className="bg-red-600 text-white px-3 py-1 rounded"
+variant="ghost"
+size="sm"
 
 >
 
 Delete
 
-</button>
+</Button>
 
 
 </div>
 
-
-</div>
-
+</Card>
 
 ))}
 
 
 </div>
 
+<AdminConfirmDialog
+  open={pendingDeleteId !== null}
+  title="Delete About record?"
+  description="This About record will be permanently removed."
+  onCancel={() => setPendingDeleteId(null)}
+  onConfirm={() => handleDelete(pendingDeleteId)}
+  loading={deleting}
+/>
 
 </div>
 
